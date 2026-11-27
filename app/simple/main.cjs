@@ -4,6 +4,7 @@ const fs=require('node:fs');
 const crypto=require('node:crypto');
 const {spawn}=require('node:child_process');
 const {outbound}=require('./routes.cjs');
+const {translate}=require('./locale.js');
 const {startNetwork,browserArgs}=require('./session.cjs');
 
 const base=path.dirname(process.execPath);
@@ -20,6 +21,12 @@ let recentCheck;
 const records=new Map(),sessions=new Map();
 const file=path.join(root,'profiles.json');
 let win,gate,tray,closing=false;
+const languageFile=path.join(root,'interface-language.txt');
+let language='ru';
+function loadLanguage() {
+  try { if (fs.readFileSync(languageFile,'utf8').trim()==='en') language='en'; }
+  catch (error) { if (error.code !== 'ENOENT') console.warn('Could not read interface language'); }
+}
 const diagnostics=new Map();
 function persist(){
   const tmp=file+'.tmp';
@@ -190,6 +197,7 @@ if(!app.requestSingleInstanceLock()){app.quit();}else{
 function showManager(){if(!win || win.isDestroyed())return;if(win.isMinimized())win.restore();win.show();win.focus();}
 app.on('second-instance',showManager);
 app.whenReady().then(async()=>{
+  loadLanguage();
   try{
     for(const p of fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):[]){
       // A cached region from the old fixed-IP route may describe a different exit.
@@ -197,9 +205,9 @@ app.whenReady().then(async()=>{
       delete p.endpoint;
       records.set(p.id,p);
     }
-  }catch{require('electron').dialog.showErrorBox('Ambulance simple','Не удалось прочитать profiles.json.');return app.quit();}
+  }catch{require('electron').dialog.showErrorBox('Ambulance simple',translate(language,'Не удалось прочитать profiles.json.'));return app.quit();}
   try{gate=require('./pin.cjs').createPinGate(root);}
-  catch{require('electron').dialog.showErrorBox('Ambulance simple','Не удалось прочитать настройки PIN-кода.');return app.quit();}
+  catch{require('electron').dialog.showErrorBox('Ambulance simple',translate(language,'Не удалось прочитать настройки PIN-кода.'));return app.quit();}
   let started=false;
   async function startTasks(){
     if(started || gate.status().locked)return;
@@ -258,10 +266,25 @@ app.whenReady().then(async()=>{
   win.webContents.once('did-finish-load',startTasks);
   tray=new Tray(path.join(__dirname,'tray-icon.ico'));
   tray.setToolTip('Ambulance simple');
-  tray.setContextMenu(Menu.buildFromTemplate([{label:'Открыть Ambulance simple',click:showManager},{type:'separator'},{label:'Выход',click:()=>app.quit()}]));
+  function updateTray() {
+    tray.setContextMenu(Menu.buildFromTemplate([
+      {label:translate(language,'Открыть Ambulance simple'),click:showManager},
+      {type:'separator'},
+      {label:translate(language,'Выход'),click:()=>app.quit()}
+    ]));
+  }
+  updateTray();
+  ipcMain.handle('set-language', async (event, next) => {
+    if (event.senderFrame !== win.webContents.mainFrame || !['ru','en'].includes(next)) throw Error('Invalid language');
+    fs.writeFileSync(languageFile+'.tmp',next,'utf8');
+    fs.renameSync(languageFile+'.tmp',languageFile);
+    language=next;
+    updateTray();
+    await win.loadFile(path.join(__dirname,'index.html'),{query:{lang:language}});
+  });
   tray.on('click',showManager);
   win.on('close',event=>{if(!closing){event.preventDefault();win.hide();}});
-  win.loadFile(path.join(__dirname,'index.html'));
+  win.loadFile(path.join(__dirname,'index.html'),{query:{lang:language}});
 });
 app.on('will-quit',()=>shutdown.abort());
 app.on('before-quit',event=>{

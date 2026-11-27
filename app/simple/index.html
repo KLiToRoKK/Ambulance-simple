@@ -8,8 +8,8 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="caption"><img src="window-icon.png" alt="">Easy Way</div>
-  <header><div class="bar"><span class="brandmark" aria-hidden="true"></span><h1>Ambulance <span>simple</span></h1><button id="pin-settings" hidden>Настройки PIN</button></div></header>
+  <div class="caption"><img src="window-icon.png" alt="">Easy Way · Public Beta</div>
+  <header><div class="bar"><span class="brandmark" aria-hidden="true"></span><h1>Ambulance <span>simple</span></h1><select id="language" aria-label="Язык интерфейса / Interface language"><option value="ru">Русский</option><option value="en" lang="en">English</option></select><button id="pin-settings" hidden>Настройки PIN</button></div></header>
   <section id="lock-screen" hidden aria-labelledby="lock-heading"><form id="unlock-form">
     <h2 id="lock-heading">Вход в Ambulance simple</h2>
     <label>PIN-код<input id="unlock-code" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="off" required></label>
@@ -61,6 +61,7 @@
   <script src="fingerprint.js"></script>
   <template id="edit-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 16z"/></svg></template>
   <template id="ecg"><svg class="ecg" viewBox="0 0 800 36" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 30H114q5 0 8-3t7 3h35l5-4 5 7 7-3h96l5-5 5 5h5l6-23 8 27 7-11 5 7h72q6 0 11-9t10 0l3 9h9l7-27 9 31 6-9 5 5h62q7 0 12-4t11 4h253"/></svg></template>
+  <script src="locale.js"></script>
   <script src="ui.js"></script>
 </body>
 </html>

@@ -1,4 +1,7 @@
 const {contextBridge,ipcRenderer}=require('electron');
+contextBridge.exposeInMainWorld('settings', {
+ setLanguage: language => ipcRenderer.invoke('set-language', language)
+});
 contextBridge.exposeInMainWorld('access',{
  status:()=>ipcRenderer.invoke('pin-status'),
  unlock:pin=>ipcRenderer.invoke('pin-unlock',pin),

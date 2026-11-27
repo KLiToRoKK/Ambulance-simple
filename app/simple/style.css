@@ -7,7 +7,7 @@
 }
 body { min-height: 100vh; margin: 0; color: var(--text); background: var(--base); }
 [hidden] { display:none !important; }
-#pin-settings { margin-left:auto; }
+#language { width:auto; margin-left:auto; font-size:14px; }
 #lock-screen { width:min(390px,90%); margin:70px auto; padding:26px; background:var(--panel); border:1px solid var(--line); border-radius:16px; }
 #unlock-form button { width:100%; margin-top:15px; }
 header { background: #14263e; border-bottom: 1px solid #324966; }
