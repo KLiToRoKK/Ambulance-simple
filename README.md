@@ -1,66 +1,64 @@
 # Ambulance simple
 
-![Ambulance simple — Public Beta](docs/banner.png)
+![Ambulance simple · Public Beta](docs/banner.png)
 
-[![Версия](https://img.shields.io/github/v/release/KLiToRoKK/Ambulance-simple?include_prereleases&label=версия)](https://github.com/KLiToRoKK/Ambulance-simple/releases) [![Скачивания релизов](https://img.shields.io/github/downloads/KLiToRoKK/Ambulance-simple/total?label=скачивания)](https://github.com/KLiToRoKK/Ambulance-simple/releases) ![Windows x64](https://img.shields.io/badge/Windows-x64-555d83) ![Chromium 148.0.7778.215](https://img.shields.io/badge/Chromium-148.0.7778.215-555d83)
+[![Version](https://img.shields.io/github/v/release/KLiToRoKK/Ambulance-simple?include_prereleases&label=version)](https://github.com/KLiToRoKK/Ambulance-simple/releases) [![Release downloads](https://img.shields.io/github/downloads/KLiToRoKK/Ambulance-simple/total?label=downloads)](https://github.com/KLiToRoKK/Ambulance-simple/releases) ![Windows x64](https://img.shields.io/badge/Windows-x64-555d83) ![Chromium 148.0.7778.215](https://img.shields.io/badge/Chromium-148.0.7778.215-555d83)
 
-**Один браузер. Разные профили. Независимые подключения.**
+**One browser. Separate profiles. Independent connections.**
 
-Ambulance simple — переносимый браузер на базе Chromium для Windows. Каждый профиль хранит свои вкладки, историю и cookies и выходит в интернет через выбранное вами подключение. Например, почту можно открыть через один сервер, а рабочий форум — через другой. Оба окна работают одновременно. Переключать VPN в Windows не требуется.
+Ambulance simple is a portable Chromium browser for Windows. Each profile keeps its own tabs, cookies and history, and connects through the server you choose. You can check your email through one server and open a work forum through another, with both windows open at the same time. Your Windows VPN settings stay as they are.
 
-Без регистрации, облачного аккаунта и телеметрии разработчика.
+The profile manager runs locally, requires no cloud account and sends no developer telemetry.
 
-**[Скачать Public Beta для Windows x64](https://github.com/KLiToRoKK/Ambulance-simple/releases/tag/v0.1.22-beta.1)** · [Все версии](https://github.com/KLiToRoKK/Ambulance-simple/releases)
+**[Download the public beta for Windows x64](https://github.com/KLiToRoKK/Ambulance-simple/releases/tag/v0.1.22-beta.1)** · [All releases](https://github.com/KLiToRoKK/Ambulance-simple/releases) · [Русский](README.ru.md)
 
-## Статус проекта — Public Beta
+## Public beta
 
-Этой сборкой уже можно пользоваться для работы с независимыми профилями. Система браузерных отпечатков пока экспериментальная. Мы продолжаем работать над тем, чтобы характеристики устройства внутри каждого профиля согласовывались между собой. Если заметите проблему, расскажите о ней в [Issues](https://github.com/KLiToRoKK/Ambulance-simple/issues).
+You can use this build to run profiles with independent connections. Browser fingerprinting features are still experimental. We are working on making the device information reported by each profile more consistent. [Report an issue](https://github.com/KLiToRoKK/Ambulance-simple/issues)
 
-## Быстрый старт
+## Quick start
 
-1. Распакуйте ZIP целиком в папку, в которую у вас есть право записи, и откройте `Ambulance simple.exe`.
-2. Выберите **Русский** или **English** на верхней панели менеджера.
-3. Нажмите **Создать профиль**, введите название и вставьте ссылку подключения. Менеджер сам выберет протокол.
-4. Сохраните профиль и нажмите **Запустить**. После проверки подключения откроется окно Chromium.
+1. Extract the entire ZIP to a folder you can write to, then run `Ambulance simple.exe`.
+2. Select **English** in the top bar of the profile manager.
+3. Click **Create profile**, enter a name and paste your connection link. The manager selects the protocol automatically.
+4. Click **Save**, then **Start**. A Chromium window opens once the connection check succeeds.
 
-![Создание и запуск демонстрационного профиля в английском интерфейсе](docs/profile-demo.gif)
+![Creating a profile and starting its browser window in the English interface](docs/profile-demo.gif)
 
-## Возможности
+## Profile features
 
-- **Отдельное подключение для каждого профиля.** Если сетевой клиент завершится, менеджер закроет связанное с ним окно браузера.
-- **Регион и время по выходному IP.** На карточке видны страна и часовой пояс. Если пояс установить не удалось, менеджер предложит повторить запуск. Нажатие на флаг повторяет проверку региона.
-- **Пинг и скорость.** Измерьте задержку HTTPS или загрузите 5 МБ через подключение выбранного профиля.
-- **Два режима сеанса.** Стандартный сохраняет вкладки, историю и cookies. Инкогнито открывает временный сеанс. При возврате в стандартный режим снова доступны прежние вкладки.
-- **PIN на вход.** Можно задать код из 4–6 цифр. После трёх неверных попыток действует пауза в одну минуту.
-- **Трей и поиск.** Крестик сворачивает менеджер в трей. Поиск в адресной строке открывается в DuckDuckGo.
+- **Independent connections.** Each running profile gets its own local proxy port and network client process. If that process exits, the manager closes the associated browser window.
+- **Region and time zone.** The profile card shows the country and time zone for its exit IP. Click the flag to check the region again. If the manager cannot determine the time zone at launch, it asks you to retry.
+- **Connection tests.** **Ping** measures HTTPS latency. **Speed** downloads 5 MB through the selected profile.
+- **Standard and incognito sessions.** Standard mode saves tabs, history and cookies. Incognito starts a temporary session. Switch back to standard mode to reopen your saved tabs.
+- **Optional PIN.** Set a 4–6 digit PIN to unlock the manager. Three incorrect attempts trigger a one-minute timeout.
+- **Tray and search.** Closing the manager window sends it to the Windows system tray. Searches from the browser address bar use DuckDuckGo by default.
 
-## Поддерживаемые протоколы
+## Supported protocols
 
-| Протокол | Конфигурации |
+| Protocol | Supported configurations |
 | --- | --- |
-| VLESS | TCP, WebSocket, gRPC, XHTTP. TLS и REALITY в поддерживаемых конфигурациях |
-| Hysteria 2 | Ссылки `hy2://` и `hysteria2://`, включая Salamander |
-| NaïveProxy | HTTPS, в том числе с логином и паролем |
-| SOCKS5 | С авторизацией и без неё |
+| VLESS | TCP, WebSocket, gRPC and XHTTP, with TLS or REALITY where supported |
+| Hysteria 2 | `hy2://` and `hysteria2://` links, including Salamander obfuscation |
+| NaïveProxy | HTTPS, with or without a username and password |
+| SOCKS5 | With or without username and password authentication |
 
-В комплект входят sing-box и Xray-core. У каждого запущенного профиля свой локальный прокси-порт и отдельный процесс сетевого клиента.
+The portable package includes sing-box and Xray-core.
 
-## Приватность
+## Privacy and local storage
 
-Профили и пользовательские данные хранятся в папке `data` рядом с приложением. Ссылки подключения шифруются средствами Windows для текущего пользователя. PIN ограничивает вход в менеджер. Для шифрования всего каталога на диске нужна отдельная защита. Параметры Chromium ограничивают прямой UDP-трафик WebRTC и локальное разрешение доменных имён.
+Profiles and browsing data are stored in the `data` folder next to the application. Windows encrypts saved connection links for the current Windows account. The PIN controls access to the manager interface. Encrypting the entire profile folder requires separate disk protection.
 
-В менеджере нет телеметрии разработчика. Для определения региона он обращается через профиль к IPinfo или Cloudflare. Если сервер подключения задан доменом, для установки туннеля может потребоваться предварительный DNS-запрос к Cloudflare. Проверка соединения использует example.com, а кнопки пинга и скорости — Cloudflare.
+Chromium is configured to restrict direct WebRTC UDP traffic and local DNS lookups. To look up the exit region, the manager contacts IPinfo or Cloudflare through the profile connection. If the proxy server is specified by hostname, the network client may first need to resolve it through Cloudflare DNS to establish the tunnel. The connection check uses example.com, and the latency and speed tests use Cloudflare.
 
-## Модифицированный Chromium
+## Custom Chromium build
 
-В комплекте собственная сборка Chromium 148.0.7778.215. WebGPU доступен для графики и вычислений. При запросе `GPUAdapterInfo` сайт получает пустые строки в четырёх полях — `vendor`, `architecture`, `device` и `description`. [Патч WebGPU](engine/webgpu-private-adapter-info.patch)
+Ambulance simple ships with a custom build of Chromium 148.0.7778.215. WebGPU remains available for rendering and computation. When a site requests `GPUAdapterInfo`, the `vendor`, `architecture`, `device` and `description` fields return empty strings. [Read the WebGPU patch](engine/webgpu-private-adapter-info.patch)
 
-В каждом профиле сохраняется номер отпечатка, а в редакторе можно посмотреть параметры CPU и GPU. Расширение набора конфигураций и согласование этих характеристик — следующие задачи проекта. Бета-версия не гарантирует полной анонимности или прохождения сторонних проверок.
+Each profile stores a fingerprint seed. The editor shows the CPU and GPU settings associated with it. We plan to expand the available configurations and improve consistency across browser APIs. This beta cannot guarantee anonymity or that a profile will pass third-party fingerprint checks.
 
-## Исходники и технологии
+## Source and components
 
-[Исходники менеджера](app) · [Модификации движка](engine) · [Лицензии компонентов](licenses)
+[Profile manager source](app) · [Chromium patches](engine) · [Component licenses](licenses)
 
-В проекте используются Chromium, [Fingerprint Chromium](https://github.com/adryfish/fingerprint-chromium/releases/tag/148.0.7778.215), [Morph Browser](https://github.com/ppouria/morph-browser/tree/c1604ae6ffcba8b0eabca139d4a427243bcc1f64), Electron, [sing-box](https://github.com/SagerNet/sing-box/tree/v1.14.4) и [Xray-core](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9).
-
-**Ambulance simple — приватность без лишней сложности.**
+The manager uses Electron and builds on [Morph Browser](https://github.com/ppouria/morph-browser/tree/c1604ae6ffcba8b0eabca139d4a427243bcc1f64). The browser uses Chromium and [Fingerprint Chromium](https://github.com/adryfish/fingerprint-chromium/releases/tag/148.0.7778.215). Network connections are handled by [sing-box](https://github.com/SagerNet/sing-box/tree/v1.14.4) and [Xray-core](https://github.com/XTLS/Xray-core/releases/tag/v26.11.9).
