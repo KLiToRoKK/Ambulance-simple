@@ -1,0 +1,16 @@
+const {contextBridge,ipcRenderer}=require('electron');
+contextBridge.exposeInMainWorld('access',{
+ status:()=>ipcRenderer.invoke('pin-status'),
+ unlock:pin=>ipcRenderer.invoke('pin-unlock',pin),
+ configure:options=>ipcRenderer.invoke('pin-configure',options)
+});
+contextBridge.exposeInMainWorld('profiles',{
+ checkRoute:params=>ipcRenderer.invoke('check-route',params),
+ measure:(id,kind)=>ipcRenderer.invoke('measure',id,kind),
+ refreshRegion:id=>ipcRenderer.invoke('refresh-region',id),
+ list:()=>ipcRenderer.invoke('list'),save:p=>ipcRenderer.invoke('save',p),
+ remove:id=>ipcRenderer.invoke('remove',id),
+ launch:id=>ipcRenderer.invoke('launch',id),stop:id=>ipcRenderer.invoke('stop',id),
+ onNotice:fn=>ipcRenderer.on('notice',(_e,text)=>fn(text)),
+ onState:fn=>ipcRenderer.on('state',(_e,list)=>fn(list))
+});

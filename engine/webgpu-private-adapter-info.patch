@@ -1,0 +1,22 @@
+--- a/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
++++ b/third_party/blink/renderer/modules/webgpu/gpu_adapter_info.cc
+@@ -22,13 +22,15 @@
+                                const std::optional<uint32_t> d3d_shader_model,
+                                const std::optional<uint32_t> vk_driver_version,
+                                const String& power_preference)
+-    : vendor_(vendor),
+-      architecture_(architecture),
++    // Keep identifying labels empty on the web-facing info object. Dawn still
++    // uses its original adapter and capabilities for device creation.
++    : vendor_(""),
++      architecture_(""),
+       subgroup_min_size_(subgroup_min_size),
+       subgroup_max_size_(subgroup_max_size),
+       is_fallback_adapter_(is_fallback_adapter),
+-      device_(device),
+-      description_(description),
++      device_(""),
++      description_(""),
+       driver_(driver),
+       backend_(backend),
+       type_(type),

@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Ambulance simple — DuckDuckGo",
+  "version": "1.0",
+  "chrome_settings_overrides": {
+    "search_provider": {
+      "name": "DuckDuckGo",
+      "keyword": "duckduckgo.com",
+      "search_url": "https://duckduckgo.com/?q={searchTerms}",
+      "favicon_url": "https://duckduckgo.com/favicon.ico",
+      "encoding": "UTF-8",
+      "is_default": true
+    }
+  }
+}

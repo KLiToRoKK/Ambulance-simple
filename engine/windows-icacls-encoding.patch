@@ -1,0 +1,11 @@
+--- a/testing/scripts/common.py
++++ b/testing/scripts/common.py
+@@ -68,7 +68,7 @@
+   try:
+     existing_acls = subprocess.check_output(['icacls', acl_dir],
+                                             stderr=subprocess.STDOUT,
+-                                            universal_newlines=True)
++                                            encoding='oem')
+   except subprocess.CalledProcessError as e:
+     logging.error('Failed to retrieve existing ACLs for directory %s', acl_dir)
+     logging.error('Command output: %s', e.output)

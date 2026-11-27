@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <title>Easy Way</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="caption"><img src="window-icon.png" alt="">Easy Way</div>
+  <header><div class="bar"><span class="brandmark" aria-hidden="true"></span><h1>Ambulance <span>simple</span></h1><button id="pin-settings" hidden>Настройки PIN</button></div></header>
+  <section id="lock-screen" hidden aria-labelledby="lock-heading"><form id="unlock-form">
+    <h2 id="lock-heading">Вход в Ambulance simple</h2>
+    <label>PIN-код<input id="unlock-code" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="off" required></label>
+    <p id="unlock-error" role="alert"></p>
+    <button class="primary">Войти</button>
+  </form></section>
+  <main hidden>
+    <div class="atlas" aria-hidden="true"></div>
+    <div class="toolbar"><h2>Профили</h2><button class="primary" id="add"><i aria-hidden="true">+</i>Создать профиль</button></div>
+    <section id="list" aria-label="Профили"></section>
+    <p id="error" role="alert"></p>
+  </main>
+  <dialog id="editor" aria-labelledby="title">
+    <form>
+      <h2 id="title"></h2>
+      <label>Название<input id="name" required maxlength="80" autocomplete="off"></label>
+      <label>Режим профиля<select id="mode" aria-describedby="mode-help"><option value="standard">Стандарт</option><option value="incognito">Инкогнито</option></select></label>
+      <p id="mode-help">В стандартном режиме сохраняются вкладки, история и cookies. В инкогнито каждый запуск начинает новый сеанс.</p>
+      <label for="seed">Отпечаток</label>
+      <div class="group"><input aria-label="Отпечаток" id="seed" type="number" min="1" max="2147483646" required><button type="button" id="random">Сгенерировать</button></div>
+      <output id="hardware" aria-live="polite"></output>
+      <fieldset id="proto"><legend>Протокол</legend><div class="protocol-tabs">
+        <label><input type="radio" name="protocol" value="SOCKS5" checked><span>SOCKS5</span></label>
+        <label><input type="radio" name="protocol" value="VLESS"><span>VLESS</span></label>
+        <label><input type="radio" name="protocol" value="Hysteria 2"><span>Hysteria 2</span></label>
+        <label><input type="radio" name="protocol" value="NaïveProxy"><span>NaïveProxy</span></label>
+      </div></fieldset>
+      <label>Подключение<input id="link" type="password" autocomplete="off"></label>
+      <div class="geo-form"><output id="route-region" aria-live="polite"></output><button id="retry-region" type="button">Проверить регион</button></div>
+      <p id="formerror" role="alert"></p>
+      <footer><button type="button" id="cancel">Отмена</button><button class="primary">Сохранить</button></footer>
+    </form>
+  </dialog>
+  <dialog id="deletion" aria-labelledby="delete-title" aria-describedby="delete-detail">
+    <h2 id="delete-title">Удалить профиль?</h2>
+    <p id="delete-detail"></p>
+    <footer><button id="keep" autofocus>Отмена</button><button class="danger" id="confirm-delete">Удалить</button></footer>
+  </dialog>
+  <dialog id="pin-dialog" aria-labelledby="pin-heading"><form id="pin-form">
+    <h2 id="pin-heading">Настройки PIN</h2>
+    <p id="pin-description"></p>
+    <label id="pin-operation">Действие<select id="pin-action"><option value="change">Сменить PIN</option><option value="disable">Отключить PIN</option></select></label>
+    <label id="current-label">Текущий PIN<input id="current-code" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="off" required></label>
+    <div id="new-fields"><label>Новый PIN из 4–6 цифр<input id="new-code" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="off" required></label>
+    <label>Повторите новый PIN<input id="repeat-code" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="off" required></label></div>
+    <p id="pin-error" role="alert"></p>
+    <footer><button type="button" id="pin-cancel">Отмена</button><button id="pin-apply" class="primary">Установить PIN</button></footer>
+  </form></dialog>
+  <script src="fingerprint.js"></script>
+  <template id="edit-icon"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5 4 4M4 20l4-1 12-12a2.8 2.8 0 0 0-4-4L4 16z"/></svg></template>
+  <template id="ecg"><svg class="ecg" viewBox="0 0 800 36" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 30H114q5 0 8-3t7 3h35l5-4 5 7 7-3h96l5-5 5 5h5l6-23 8 27 7-11 5 7h72q6 0 11-9t10 0l3 9h9l7-27 9 31 6-9 5 5h62q7 0 12-4t11 4h253"/></svg></template>
+  <script src="ui.js"></script>
+</body>
+</html>
