@@ -1,5 +1,6 @@
 'use strict';
 const english = {
+  "Разрешить подключение без проверки сертификата сервера": "Allow connection without verifying the server certificate",
   "Настройки PIN": "PIN settings",
   "Вход в Ambulance simple": "Unlock Ambulance simple",
   "PIN-код": "PIN",

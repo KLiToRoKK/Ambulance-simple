@@ -10,7 +10,7 @@ Ambulance simple is a portable Chromium browser for Windows. Each profile keeps 
 
 The profile manager runs locally, requires no cloud account and sends no developer telemetry.
 
-**[Download the public beta for Windows x64](https://github.com/KLiToRoKK/Ambulance-simple/releases/tag/v0.1.22-beta.1)** · [All releases](https://github.com/KLiToRoKK/Ambulance-simple/releases) · [Русский](README.ru.md)
+**[Download the public beta for Windows x64](https://github.com/KLiToRoKK/Ambulance-simple/releases/tag/v0.1.22-beta.2)** · [All releases](https://github.com/KLiToRoKK/Ambulance-simple/releases) · [Русский](README.ru.md)
 
 ## Public beta
 

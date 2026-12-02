@@ -97,7 +97,8 @@ function outbound(line) {
   const transportType = (q.get('type') || 'tcp').toLowerCase();
   if (!['none','http'].includes(headerType)) throw Error('Неподдерживаемый headerType: ' + headerType);
   if (headerType === 'http' && !['tcp','raw'].includes(transportType)) throw Error('headerType=http поддерживается с type=tcp или raw.');
-  if ([q.get('insecure'),q.get('allowInsecure')].some(v=>v && !['0','false'].includes(v))) throw Error('Требуется проверка сертификата.');
+  const insecure = hy && ['1','true'].includes(q.get('insecure'));
+  if (q.getAll('insecure').length > 1 || (!insecure && [q.get('insecure'),q.get('allowInsecure')].some(v=>v && !['0','false'].includes(v)))) throw Error('Требуется проверка сертификата.');
   const o = {type:hy?'hysteria2':'vless',server:u.hostname.replace(/^\[|\]$/g,''), server_port:Number(u.port || 443)};
   if (!o.server || !u.username || u.pathname && u.pathname !== '/') throw Error('Проверьте адрес и данные подключения.');
   const secret = decodeURIComponent(u.username);
@@ -126,7 +127,9 @@ function outbound(line) {
   }
   if (!['none','tls','reality'].includes(security)) throw Error('Неизвестный режим TLS.');
   if (security !== 'none') {
-    o.tls = {enabled:true,server_name:q.get('sni') || o.server};
+    const serverName = (q.get('sni') || o.server).replace(/\\\./g,'.');
+    o.tls = {enabled:true,server_name:serverName};
+    if (insecure) o.tls.insecure=true;
     if (q.get('alpn')) o.tls.alpn = q.get('alpn').split(',');
     if (q.get('fp') || security === 'reality') o.tls.utls = {enabled:true,fingerprint:q.get('fp') || 'chrome'};
     if (security === 'reality') {
@@ -171,7 +174,8 @@ function outbound(line) {
 }
 
 function usesXray(o) {
-  return Boolean(o.hybridReality || o.spiderPath || o.httpHeader || o.xhttp);
+  const visionTcp = o.type === 'vless' && o.flow === 'xtls-rprx-vision' && o.tls?.reality && !o.transport;
+  return Boolean(visionTcp || o.hybridReality || o.spiderPath || o.httpHeader || o.xhttp);
 }
 function config(o, port) {
   if (usesXray(o)) {

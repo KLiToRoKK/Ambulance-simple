@@ -123,3 +123,5 @@ h1 { color:#d8d9f2; }
 .actions .launch::before { content:""; width:10px; height:11px; background:currentColor; clip-path:polygon(9% 0,100% 50%,9% 100%); }
 .actions .launch[data-action="stop"]::before { clip-path:inset(10% round 1px); }
 .actions .remove { margin-left:5px; border-left:1px solid #494c61; border-radius:0 6px 6px 0; }
+
+#accept-unverified { width: auto; min-height: auto; margin-right: 8px; }

@@ -38,6 +38,7 @@
         <label><input type="radio" name="protocol" value="NaïveProxy"><span>NaïveProxy</span></label>
       </div></fieldset>
       <label>Подключение<input id="link" type="password" autocomplete="off"></label>
+      <label id="unverified-tls" hidden><input id="accept-unverified" type="checkbox">Разрешить подключение без проверки сертификата сервера</label>
       <div class="geo-form"><output id="route-region" aria-live="polite"></output><button id="retry-region" type="button">Проверить регион</button></div>
       <p id="formerror" role="alert"></p>
       <footer><button type="button" id="cancel">Отмена</button><button class="primary">Сохранить</button></footer>

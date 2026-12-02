@@ -50,10 +50,23 @@ function showRegion(element,region){
 function resetProbe(){
   clearTimeout(checkTimer);revision++;
 }
+function updateTlsConsent(){
+  const input=el('accept-unverified');
+  let needsConsent=false;
+  try{
+    const url=new URL(el('link').value.trim());
+    needsConsent=['hy2:','hysteria2:'].includes(url.protocol) && ['1','true'].includes(url.searchParams.get('insecure'));
+  }catch{}
+  input.checked=false;
+  input.required=needsConsent;
+  el('unverified-tls').hidden=!needsConsent;
+}
+el('accept-unverified').onchange=()=>scheduleProbe(0);
 function scheduleProbe(delay=650){
   resetProbe();
   const ticket=revision;
   const link=el('link').value.trim();
+  if(el('accept-unverified').required && !el('accept-unverified').checked){el('route-region').textContent='';return;}
   if(!link && !editing){el('route-region').textContent='';return;}
   el('route-region').textContent=t('Проверяем регион…');
   checkTimer=setTimeout(async()=>{
@@ -84,7 +97,7 @@ function edit(p){
   el('mode').value=p?.mode || 'standard';
   editing=p;el('name').value=p?.name||'';if(p){el('seed').value=p.seed;preview();}else{el('seed').value='';fresh();}
   el('title').textContent=p?t('Изменить профиль'):t('Создать профиль');
-  el('link').value='';el('link').required=!p;protocols.value=labels[p?.type]||'SOCKS5';
+  el('link').value='';updateTlsConsent();el('link').required=!p;protocols.value=labels[p?.type]||'SOCKS5';
   hint();el('formerror').textContent='';modal.showModal();el('name').focus();
 }
 function hint(){el('link').placeholder=editing?t('Оставьте пустым, чтобы сохранить'):({'SOCKS5':'socks5://host:port','VLESS':'vless://… (TCP, WS, gRPC, XHTTP)', 'NaïveProxy':'naive+https://user:password@host:443','Hysteria 2':'hy2://…'})[protocols.value];}
@@ -169,7 +182,7 @@ function render(items){
 }
 el('link').addEventListener('input',()=>{
   el('link').value=el('link').value.replace(/^(\s*)(vless|hy2|hysteria2|socks5|naive\+(?:https|quic)|https)\\:\/\//i,'$1$2://');
-  scheduleProbe();
+  updateTlsConsent();scheduleProbe();
   const scheme=el('link').value.trim().match(/^(socks5|vless|hy2|hysteria2|naive\+(?:https|quic)|https):\/\//i)?.[1].toLowerCase();
   if(scheme){protocols.value=({socks5:'SOCKS5',vless:'VLESS',hy2:'Hysteria 2',hysteria2:'Hysteria 2',https:'NaïveProxy','naive+https':'NaïveProxy','naive+quic':'NaïveProxy'})[scheme];hint();}
 });

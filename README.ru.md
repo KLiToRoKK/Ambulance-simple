@@ -12,7 +12,7 @@ Ambulance simple — переносимый браузер на базе Chromiu
 
 Без регистрации, облачного аккаунта и телеметрии разработчика.
 
-**[Скачать Public Beta для Windows x64](https://github.com/KLiToRoKK/Ambulance-simple/releases/tag/v0.1.22-beta.1)** · [Все версии](https://github.com/KLiToRoKK/Ambulance-simple/releases)
+**[Скачать Public Beta для Windows x64](https://github.com/KLiToRoKK/Ambulance-simple/releases/tag/v0.1.22-beta.2)** · [Все версии](https://github.com/KLiToRoKK/Ambulance-simple/releases)
 
 ## Статус проекта — Public Beta
 
