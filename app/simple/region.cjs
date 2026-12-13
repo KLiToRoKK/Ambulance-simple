@@ -6,9 +6,10 @@ const run=promisify(execFile);
 async function lookupRegion(port,signal){
   if(!Number.isInteger(port)||port<1||port>65535) throw Error('Нет подключения.');
   const curl=path.join(process.env.SystemRoot,'System32','curl.exe');
-  const args=['--disable','--silent','--fail','--max-time','8','--max-filesize','32768',
-    '--proxy','http://127.0.0.1:'+port,'--noproxy','localhost'];
+  const args=['--disable','--silent','--fail','--max-time','5','--max-filesize','32768',
+    '--proxy','http://127.0.0.1:'+port,'--noproxy','','--user-agent','Ambulance-simple/0.1'];
   async function get(url){
+    signal.throwIfAborted();
     const {stdout}=await run(curl,[...args,url],{windowsHide:true,maxBuffer:32768,signal});
     return stdout;
   }
@@ -20,15 +21,22 @@ async function lookupRegion(port,signal){
     }
     return {ip,country,timezone,region:typeof region==='string'?region.slice(0,100):'',checkedAt:Date.now()};
   }
-  try{
-    const data=JSON.parse(await get('https://ipinfo.io/json'));
-    return result(data.ip,data.country,data.region,data.timezone);
-  }catch{
-    signal.throwIfAborted();
-    const body=await get('https://www.cloudflare.com/cdn-cgi/trace');
-    const values=Object.fromEntries(body.trim().split(/\r?\n/).map(line=>line.split('=')));
-    return result(values.ip,values.loc);
+  // Keep a valid country even if neither provider can determine the time zone.
+  let partial;
+  for (const url of ['https://ipinfo.io/json', 'https://api.ip.sb/geoip']) {
+    try {
+      const data = JSON.parse(await get(url));
+      const info = result(data.ip, data.country_code || data.country, data.region, data.timezone);
+      if (info.timezone) return info;
+      partial ??= info;
+    } catch {
+      signal.throwIfAborted();
+    }
   }
+  if (partial) return partial;
+  const body = await get('https://www.cloudflare.com/cdn-cgi/trace');
+  const values = Object.fromEntries(body.trim().split(/\r?\n/).map(line => line.split('=')));
+  return result(values.ip, values.loc);
 }
 async function measureRoute(port,kind,signal){
   if(!Number.isInteger(port)||port<1||port>65535||!['ping','speed'].includes(kind)) throw Error('Нет подключения.');

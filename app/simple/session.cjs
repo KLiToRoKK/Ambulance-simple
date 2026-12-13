@@ -20,7 +20,15 @@ function connectThrough(port,destination='example.com:443') {
     const timer=setTimeout(()=>client.destroy(Error('Истекло время проверки маршрута.')),6000);
     let header='';
     client.once('error',reject);
-    client.once('connect',()=>client.write('CONNECT '+destination+' HTTP/1.1\r\nHost: '+destination+'\r\n\r\n'));
+    client.once('connect',()=>{
+      // The region lookup performs its own end-to-end HTTPS check through this port.
+      if (destination === null) {
+        resolve();
+        client.destroy();
+        return;
+      }
+      client.write('CONNECT '+destination+' HTTP/1.1\r\nHost: '+destination+'\r\n\r\n');
+    });
     client.on('data',data=>{
       header+=data.toString('latin1');
       if (!header.includes('\r\n\r\n') && header.length<8192) return;

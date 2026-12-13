@@ -71,7 +71,7 @@ function scheduleProbe(delay=650){
   el('route-region').textContent=t('Проверяем регион…');
   checkTimer=setTimeout(async()=>{
     try{
-      const region=await profiles.checkRoute({id:editing?.id,link});
+      const region=await profiles.checkRoute({id:editing?.id,link,force:delay===0});
       if(ticket===revision)showRegion(el('route-region'),region);
     }catch{if(ticket===revision)el('route-region').textContent=t('Регион недоступен. Профиль можно сохранить.');}
   },delay);
@@ -162,8 +162,13 @@ function render(items){
     actions.append(editButton,start,remove);
     const geo=button(p.checking?t('Проверяем регион…'):locationLabel(p.region),()=>profiles.refreshRegion(p.id),pending || p.checking);
     geo.className='geo';
-    if(!p.checking && !p.regionFailed)showRegion(geo,p.region);
-    if(p.regionFailed && !p.checking)geo.textContent=p.region?locationLabel(p.region)+t(' · не обновлено'):t('Регион недоступен · повторить');
+    if(p.region){
+      showRegion(geo,p.region);
+      if(p.checking)geo.append('…');
+      else if(p.regionFailed)geo.append(t(' · не обновлено'));
+    }else if(p.regionFailed && !p.checking){
+      geo.textContent=t('Регион недоступен · повторить');
+    }
     geo.title=(p.region?t('Выходной IP ')+p.region.ip+' · '+new Date(p.region.checkedAt).toLocaleString(language)+'. ':'')+t('Проверить регион выхода');
     name.append(geo);
     const zone=document.createElement('small');

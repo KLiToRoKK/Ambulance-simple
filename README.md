@@ -10,7 +10,7 @@ Ambulance simple is a portable Chromium browser for Windows. Each profile keeps 
 
 The profile manager runs locally, requires no cloud account and sends no developer telemetry.
 
-**[Download the public beta for Windows x64](https://github.com/KLiToRoKK/Ambulance-simple/releases/tag/v0.1.22-beta.2)** · [All releases](https://github.com/KLiToRoKK/Ambulance-simple/releases) · [Русский](README.ru.md)
+**[Download the public beta for Windows x64](https://github.com/KLiToRoKK/Ambulance-simple/releases/tag/v0.1.22-beta.3)** · [All releases](https://github.com/KLiToRoKK/Ambulance-simple/releases) · [Русский](README.ru.md)
 
 ## Public beta
 
@@ -49,7 +49,7 @@ The portable package includes sing-box and Xray-core.
 
 Profiles and browsing data are stored in the `data` folder next to the application. Windows encrypts saved connection links for the current Windows account. The PIN controls access to the manager interface. Encrypting the entire profile folder requires separate disk protection.
 
-Chromium is configured to restrict direct WebRTC UDP traffic and local DNS lookups. To look up the exit region, the manager contacts IPinfo or Cloudflare through the profile connection. If the proxy server is specified by hostname, the network client may first need to resolve it through Cloudflare DNS to establish the tunnel. The connection check uses example.com, and the latency and speed tests use Cloudflare.
+Chromium is configured to restrict direct WebRTC UDP traffic and local DNS lookups. To look up the exit region, the manager queries IPinfo through the profile connection. If the time zone is missing or IPinfo is unavailable, it tries IP.SB. Cloudflare can provide the exit IP and country if both services fail. If the proxy server is specified by hostname, the network client may first need to resolve it through Cloudflare DNS to establish the tunnel. The region lookup also checks the connection. The latency and speed tests use Cloudflare.
 
 ## Custom Chromium build
 

@@ -92,6 +92,7 @@ const english = {
   "Неверный PIN-код.": "Incorrect PIN.",
   "Введите от 4 до 6 цифр и повторите тот же PIN.": "Enter a 4–6 digit PIN and confirm it with the same digits.",
   "Нет подключения.": "No connection.",
+  "Не удалось проверить выходной IP через профиль. Проверьте подключение и повторите попытку.": "Could not verify the exit IP through this profile. Check your connection and try again.",
   "Нет региона.": "Region unavailable.",
   "Неполный ответ.": "Incomplete response.",
   "Истекло время проверки маршрута.": "The route check timed out.",

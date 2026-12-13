@@ -58,13 +58,13 @@ function connection(profile){
 }
 async function checkRoute(options,port,force=false){
   const key=crypto.createHash('sha256').update(JSON.stringify(options)).digest('hex');
-  if(!force && recentCheck?.key===key && Date.now()-recentCheck.result.checkedAt<60000)return recentCheck.result;
+  if(!force && recentCheck?.result.timezone && recentCheck.key===key && Date.now()-recentCheck.result.checkedAt<60000)return recentCheck.result;
   const jobKey=key+'|'+(port||0);
   if(routeChecks.has(jobKey))return routeChecks.get(jobKey);
   const job=(async()=>{
     let relay;
     try{
-      if(!port)relay=await startNetwork(path.join(base,'network','sing-box.exe'),options,'ipinfo.io:443',shutdown.signal);
+      if(!port)relay=await startNetwork(path.join(base,'network','sing-box.exe'),options,null,shutdown.signal);
       const result=await lookupRegion(port || relay.port,shutdown.signal);
       recentCheck={key,result};
       return result;
@@ -83,8 +83,12 @@ async function refreshRegion(id,force=false){
   try{
     const fresh=await checkRoute(connection(p),sessions.get(id)?.port,force);
     const cached=p.region;
-    const region=!fresh.timezone && cached?.timezone && cached.ip===fresh.ip && cached.country===fresh.country
-      ? {...fresh,timezone:cached.timezone} : fresh;
+    const sameExit = cached?.ip === fresh.ip && cached.country === fresh.country;
+    const region = sameExit ? {
+      ...fresh,
+      region: fresh.region || cached.region,
+      timezone: fresh.timezone || cached.timezone
+    } : fresh;
     if(records.get(id)===p && p.checkToken===token){
       const previous=p.region;delete p.regionFailed;
       p.region=region;
@@ -174,11 +178,12 @@ async function launch(id){
   }
   try {
     const options=connection(p);
-    const {port,child}=await startNetwork(path.join(base,'network','sing-box.exe'),options);
+    const {port,child}=await startNetwork(path.join(base,'network','sing-box.exe'),options,null);
     s.network=child;s.port=port;
     if(closing || s.cancelled) throw Error('Запуск отменён.');
     const region=await refreshRegion(id,true);
-    if(!region?.timezone) throw Error('Не удалось определить часовой пояс выходного IP. Повторите запуск профиля.');
+    if(!region) throw Error('Не удалось проверить выходной IP через профиль. Проверьте подключение и повторите попытку.');
+    if(!region.timezone) throw Error('Не удалось определить часовой пояс выходного IP. Повторите запуск профиля.');
     s.timezone=region.timezone;
     if(closing || s.cancelled || child.exitCode!==null || child.signalCode!==null) throw Error('Запуск отменён.');
     const dir=prepareDirectory(p,s);
@@ -231,11 +236,11 @@ app.whenReady().then(async()=>{
   profileCommand('list',view);
   profileCommand('measure',(_e,id,kind)=>measure(id,kind));
   profileCommand('refresh-region',(_e,id)=>refreshRegion(id,true));
-  profileCommand('check-route',async(_e,{id,link})=>{
+  profileCommand('check-route',async(_e,{id,link,force})=>{
     try{
       const p=records.get(id);
       const options=link?outbound(link):outbound(safeStorage.decryptString(Buffer.from(p.secret,'base64')));
-      return await checkRoute(options);
+      return await checkRoute(options,undefined,force===true);
     }catch{throw Error('Проверить регион не удалось. Проверьте подключение.');}
   });
   profileCommand('save',(_e,{id,name,seed,link,mode})=>{
