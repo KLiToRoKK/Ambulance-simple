@@ -51,7 +51,7 @@ Profiles and browsing data are stored in the `data` folder next to the applicati
 
 Chromium is configured to restrict direct WebRTC UDP traffic and local DNS lookups. The manager queries IPinfo and IP.SB in parallel through the profile connection. If they are slow or unavailable, Cloudflare can provide the exit IP and country. At startup, the manager can also check HTTPS through the proxy using example.com. The checks share a 15-second limit. If the proxy server is specified by hostname, the network client may first need to resolve it through Cloudflare DNS to establish the tunnel. The region lookup also checks the connection. The latency and speed tests use Cloudflare.
 
-The manager keeps up to three snapshots of profile settings. **Confirmed deletion skips the Windows Recycle Bin.** The manager removes the profile from its snapshots, deletes the browser data folder and retries interrupted deletions on startup. External backups are unaffected.
+The manager keeps up to three snapshots of profile settings.
 
 ## Custom Chromium build
 
