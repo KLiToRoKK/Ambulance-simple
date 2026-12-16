@@ -81,6 +81,13 @@ function outbound(line) {
   if (/^naive\+quic:/i.test(raw)) throw Error('Для NaïveProxy требуется ссылка HTTPS. Версия QUIC пока не поддерживается.');
   if (/^(naive\+https|https):\/\//i.test(raw)) return parseNaive(raw);
   if (!/^(vless|hy2|hysteria2):/i.test(raw)) {
+    const value=raw.replace(/^["']|["']$/g,'').trim().replace(/^socks5?:\/\//i,'').replace(/\/+$/,'');
+    if(!/[@\s;|,]/.test(value)){
+      const parts=value.replace(/\[[^\]]+\]/g,'ipv6').split(':');
+      const port=v=>/^\d{1,5}$/.test(v) && Number(v)>0 && Number(v)<=65535;
+      if(parts.length>=4 && port(parts[1]) && port(parts.at(-1)))
+        throw Error('Неоднозначный адрес SOCKS5. Укажите socks5://логин:пароль@сервер:порт.');
+    }
     const p = parseProxyString(raw, 'socks5');
     if (p.type !== 'socks5') throw Error('Выберите SOCKS5, VLESS или Hysteria 2.');
     return { type:'socks', version:'5', server:p.host.replace(/^\[|\]$/g,''), server_port:Number(p.port), username:p.username, password:p.password };

@@ -49,6 +49,7 @@ function showRegion(element,region){
 }
 function resetProbe(){
   clearTimeout(checkTimer);revision++;
+  void profiles.cancelProbe().catch(()=>{});
 }
 function updateTlsConsent(){
   const input=el('accept-unverified');
@@ -71,9 +72,15 @@ function scheduleProbe(delay=650){
   el('route-region').textContent=t('Проверяем регион…');
   checkTimer=setTimeout(async()=>{
     try{
-      const region=await profiles.checkRoute({id:editing?.id,link,force:delay===0});
+      const region=await profiles.checkRoute({id:editing?.id,link,force:delay===0,consent:el('accept-unverified').checked});
       if(ticket===revision)showRegion(el('route-region'),region);
-    }catch{if(ticket===revision)el('route-region').textContent=t('Регион недоступен. Профиль можно сохранить.');}
+    }catch(err){
+      if(ticket!==revision)return;
+      const reason=String(err.message);
+      el('route-region').textContent=reason.includes('Неоднозначный')?message(err):
+        reason.includes('За 15 секунд')?t('Время проверки истекло. Профиль можно сохранить.'):
+        t('Регион недоступен. Профиль можно сохранить.');
+    }
   },delay);
 }
 modal.addEventListener('close',resetProbe);
@@ -106,7 +113,7 @@ function message(e){return t(String(e.message).replace(/^Error invoking remote m
 let deletionTarget;
 function confirmRemoval(profile){
   deletionTarget=profile;
-  el('delete-detail').textContent=t('Профиль «')+profile.name+t('» будет удалён из списка. Если у него есть папка с данными браузера, она переместится в корзину Windows.');
+  el('delete-detail').textContent=t('Профиль «')+profile.name+t('» и его данные будут удалены без корзины, включая настройки в резервных копиях менеджера. Отменить это действие нельзя.');
   el('deletion').showModal();
   el('keep').focus();
 }
@@ -140,27 +147,37 @@ function showPulse(id,row){
 }
 function render(items){
   knownProfiles=items;
-  const list=el('list');list.replaceChildren();
+  const list=el('list');
+  const cards=new Map([...list.querySelectorAll('article')].map(card=>[card.dataset.id,card]));
+  const ids=new Set(items.map(p=>p.id));
+  for(const [id,card] of cards)if(!ids.has(id))card.remove();
+  if(!cards.size)list.replaceChildren();
   list.classList.toggle('empty',!items.length);
   if(!items.length){list.textContent=t('Профилей пока нет.');return;}
   for(const p of items){
+    const old=cards.get(p.id),signature=JSON.stringify(p);
+    if(old?.dataset.signature===signature)continue;
     const row=document.createElement('article'),name=document.createElement('span'),sub=document.createElement('small');
+    row.dataset.id=p.id;row.dataset.signature=signature;
+    if(old)old.replaceWith(row);else list.append(row);
     name.className='identity';row.dataset.running=String(p.status==='Работает');
-    name.textContent=p.name;sub.textContent=labels[p.type]+' · '+t(p.status);name.append(sub);
+    name.textContent=p.name;sub.textContent=(labels[p.type]?labels[p.type]+' · ':'')+t(p.status);name.append(sub);
     if(p.mode==='incognito'){const indicator=document.createElement('span');indicator.className='private-mode';indicator.textContent=t('Инкогнито');sub.append(' · ',indicator);}
     const idle=p.status==='Остановлен';
     const pending=p.status==='Удаляется' || p.status==='Ожидает удаления';
     const actions=document.createElement('div');actions.className='actions';
     const start=button(idle || pending?t('Запустить'):t('Остановить'),()=>idle?launchProfile(p.id,row):profiles.stop(p.id),pending || p.status==='Останавливается');
     start.className='launch';
-    const remove=button(t('Удалить'),()=>confirmRemoval(p),!idle && p.status!=='Ожидает удаления');
+    const retry=p.status==='Ожидает удаления'&&!p.type;
+    const remove=button(retry?t('Повторить удаление'):t('Удалить'),()=>retry?profiles.remove(p.id):confirmRemoval(p),!idle && p.status!=='Ожидает удаления');
     remove.className='remove';
     const editButton=button(t('Изменить'),()=>edit(p),!idle);
     editButton.className='edit-profile';
     editButton.prepend(el('edit-icon').content.cloneNode(true));
     start.dataset.action=idle?'launch':'stop';
     actions.append(editButton,start,remove);
-    const geo=button(p.checking?t('Проверяем регион…'):locationLabel(p.region),()=>profiles.refreshRegion(p.id),pending || p.checking);
+    if(pending){actions.replaceChildren(remove);row.append(name,actions);continue;}
+    const geo=button(p.checking?t('Проверяем регион…'):locationLabel(p.region),()=>profiles.refreshRegion(p.id),p.checking || (!idle && p.status!=='Работает'));
     geo.className='geo';
     if(p.region){
       showRegion(geo,p.region);
@@ -172,7 +189,7 @@ function render(items){
     geo.title=(p.region?t('Выходной IP ')+p.region.ip+' · '+new Date(p.region.checkedAt).toLocaleString(language)+'. ':'')+t('Проверить регион выхода');
     name.append(geo);
     const zone=document.createElement('small');
-    zone.textContent=t('Часовой пояс · ')+(p.timezone || p.region?.timezone || t('не определён'));
+    zone.textContent=t('Часовой пояс · ')+(p.timezone || p.region?.timezone || t('не определён'))+(p.manual?t(' · на этот сеанс'):'');
     name.append(zone);
     const tests=document.createElement('div');tests.className='route-tests';
     for(const [kind,label,title] of [['ping',t('Пинг'),t('Задержка ответа по HTTPS')],['speed',t('Скорость'),t('Скачивание 5 МБ через профиль')]]){
@@ -182,7 +199,7 @@ function render(items){
       test.title=title+' · Cloudflare';tests.append(test);
     }
     name.append(tests);
-    row.append(name,actions);list.append(row);showPulse(p.id,row);
+    row.append(name,actions);showPulse(p.id,row);
   }
 }
 el('link').addEventListener('input',()=>{
@@ -200,9 +217,36 @@ modal.querySelector('form').onsubmit=async e=>{
     el('formerror').textContent=t('Ссылка должна соответствовать выбранному протоколу.');return;
   }
   const save=e.submitter;if(save)save.disabled=true;
-  try{await profiles.save({id:editing?.id,name:el('name').value,seed:el('seed').value,mode:el('mode').value,link});el('link').value='';modal.close();}
+  try{await profiles.save({id:editing?.id,name:el('name').value,seed:el('seed').value,mode:el('mode').value,link,consent:el('accept-unverified').checked});el('link').value='';modal.close();}
   catch(err){el('formerror').textContent=message(err);}finally{if(save)save.disabled=false;}
 };
+const zoneDialog=el('zone-dialog'), zoneQueue=[];
+function presentZone(){
+  if(zoneDialog.open||!zoneQueue.length)return;
+  const request=zoneQueue[0];
+  el('zone-profile').textContent=request.name;
+  el('zone-detail').textContent=t(request.hasCountry
+    ?'Страна определена, но часовой пояс неизвестен. Продолжить?'
+    :'Проверка HTTPS пройдена, но регион и часовой пояс неизвестны. Продолжить?');
+  const select=el('zone-select');
+  const system=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  select.replaceChildren(new Option(t('Системный пояс')+' · '+system,'system'));
+  for(const zone of ['UTC',...Intl.supportedValuesOf('timeZone')])select.add(new Option(zone,zone));
+  zoneDialog.showModal();
+}
+profiles.onZone(request=>{zoneQueue.push(request);presentZone();});
+profiles.closeZone(token=>{
+  const i=zoneQueue.findIndex(r=>r.token===token);
+  if(i<0)return;
+  zoneQueue.splice(i,1);
+  if(i===0){zoneDialog.close();presentZone();}
+});
+function replyZone(zone){
+  if(zoneQueue.length)profiles.answerZone(zoneQueue[0].token,zone).catch(err=>{el('error').textContent=message(err);});
+}
+zoneDialog.oncancel=e=>{e.preventDefault();replyZone(null);};
+el('zone-cancel').onclick=()=>replyZone(null);
+el('zone-form').onsubmit=e=>{e.preventDefault();replyZone(el('zone-select').value);};
 profiles.onNotice(text=>{el('error').textContent=t(text);});
 profiles.onState(render);
 let pinEnabled=false;

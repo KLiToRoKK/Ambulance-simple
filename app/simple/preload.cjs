@@ -8,6 +8,10 @@ contextBridge.exposeInMainWorld('access',{
  configure:options=>ipcRenderer.invoke('pin-configure',options)
 });
 contextBridge.exposeInMainWorld('profiles',{
+ cancelProbe:()=>ipcRenderer.invoke('cancel-probe'),
+ answerZone:(token,zone)=>ipcRenderer.invoke('zone-answer',{token,zone}),
+ onZone:fn=>ipcRenderer.on('zone-request',(_e,params)=>fn(params)),
+ closeZone:fn=>ipcRenderer.on('zone-close',(_e,token)=>fn(token)),
  checkRoute:params=>ipcRenderer.invoke('check-route',params),
  measure:(id,kind)=>ipcRenderer.invoke('measure',id,kind),
  refreshRegion:id=>ipcRenderer.invoke('refresh-region',id),

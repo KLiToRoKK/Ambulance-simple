@@ -44,6 +44,16 @@
       <footer><button type="button" id="cancel">Отмена</button><button class="primary">Сохранить</button></footer>
     </form>
   </dialog>
+  <dialog id="zone-dialog" aria-labelledby="zone-title">
+    <form id="zone-form">
+      <h2 id="zone-title">Прокси работает</h2>
+      <strong id="zone-profile"></strong>
+      <p id="zone-detail"></p>
+      <label>Часовой пояс для этого запуска<select id="zone-select" required></select></label>
+      <p>Выбор действует до закрытия профиля. При следующем запуске мы повторим проверку.</p>
+      <footer><button type="button" id="zone-cancel" autofocus>Отмена</button><button class="primary" id="zone-go">Продолжить</button></footer>
+    </form>
+  </dialog>
   <dialog id="deletion" aria-labelledby="delete-title" aria-describedby="delete-detail">
     <h2 id="delete-title">Удалить профиль?</h2>
     <p id="delete-detail"></p>

@@ -10,7 +10,7 @@ Ambulance simple is a portable Chromium browser for Windows. Each profile keeps 
 
 The profile manager runs locally, requires no cloud account and sends no developer telemetry.
 
-**[Download the public beta for Windows x64](https://github.com/KLiToRoKK/Ambulance-simple/releases/tag/v0.1.22-beta.3)** · [All releases](https://github.com/KLiToRoKK/Ambulance-simple/releases) · [Русский](README.ru.md)
+**[Download the public beta for Windows x64](https://github.com/KLiToRoKK/Ambulance-simple/releases/tag/v0.1.22-beta.4-r2)** · [All releases](https://github.com/KLiToRoKK/Ambulance-simple/releases) · [Русский](README.ru.md)
 
 ## Public beta
 
@@ -28,7 +28,7 @@ You can use this build to run profiles with independent connections. Browser fin
 ## Profile features
 
 - **Independent connections.** Each running profile gets its own local proxy port and network client process. If that process exits, the manager closes the associated browser window.
-- **Region and time zone.** The profile card shows the country and time zone for its exit IP. Click the flag to check the region again. If the manager cannot determine the time zone at launch, it asks you to retry.
+- **Region and time zone.** The profile card shows the country and time zone for its exit IP. Click the flag to check the region again. If HTTPS works but the time zone is unknown, you can choose one for the current session.
 - **Connection tests.** **Ping** measures HTTPS latency. **Speed** downloads 5 MB through the selected profile.
 - **Standard and incognito sessions.** Standard mode saves tabs, history and cookies. Incognito starts a temporary session. Switch back to standard mode to reopen your saved tabs.
 - **Optional PIN.** Set a 4–6 digit PIN to unlock the manager. Three incorrect attempts trigger a one-minute timeout.
@@ -49,7 +49,9 @@ The portable package includes sing-box and Xray-core.
 
 Profiles and browsing data are stored in the `data` folder next to the application. Windows encrypts saved connection links for the current Windows account. The PIN controls access to the manager interface. Encrypting the entire profile folder requires separate disk protection.
 
-Chromium is configured to restrict direct WebRTC UDP traffic and local DNS lookups. To look up the exit region, the manager queries IPinfo through the profile connection. If the time zone is missing or IPinfo is unavailable, it tries IP.SB. Cloudflare can provide the exit IP and country if both services fail. If the proxy server is specified by hostname, the network client may first need to resolve it through Cloudflare DNS to establish the tunnel. The region lookup also checks the connection. The latency and speed tests use Cloudflare.
+Chromium is configured to restrict direct WebRTC UDP traffic and local DNS lookups. The manager queries IPinfo and IP.SB in parallel through the profile connection. If they are slow or unavailable, Cloudflare can provide the exit IP and country. At startup, the manager can also check HTTPS through the proxy using example.com. The checks share a 15-second limit. If the proxy server is specified by hostname, the network client may first need to resolve it through Cloudflare DNS to establish the tunnel. The region lookup also checks the connection. The latency and speed tests use Cloudflare.
+
+The manager keeps up to three snapshots of profile settings. **Confirmed deletion skips the Windows Recycle Bin.** The manager removes the profile from its snapshots, deletes the browser data folder and retries interrupted deletions on startup. External backups are unaffected.
 
 ## Custom Chromium build
 

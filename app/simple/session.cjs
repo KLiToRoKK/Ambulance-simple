@@ -14,9 +14,10 @@ function freePort() {
     });
   });
 }
-function connectThrough(port,destination='example.com:443') {
+function connectThrough(port,destination='example.com:443',signal) {
   return new Promise((resolve,reject)=>{
-    const client=net.connect(port,'127.0.0.1');
+    signal?.throwIfAborted();
+    const client=net.connect({port,host:'127.0.0.1',signal});
     const timer=setTimeout(()=>client.destroy(Error('Истекло время проверки маршрута.')),6000);
     let header='';
     client.once('error',reject);
@@ -41,6 +42,7 @@ function connectThrough(port,destination='example.com:443') {
 }
 async function startNetwork(exe,out,destination,signal) {
   const port=await freePort();
+  signal?.throwIfAborted();
   const settings=config(out,port);
   const binary=usesXray(out) ? path.join(path.dirname(exe),'xray.exe') : exe;
   const args=usesXray(out) ? ['run','-format','json','-c','stdin:'] : ['run','-c','stdin'];
@@ -52,9 +54,10 @@ async function startNetwork(exe,out,destination,signal) {
   try {
     for (let n=0;n<16;n++) {
       if (failed || child.exitCode!==null) throw Error('Сетевой клиент не принял конфигурацию.');
-      try { await connectThrough(port,destination);return {child,port}; }
+      signal?.throwIfAborted();
+      try { await connectThrough(port,destination,signal);return {child,port}; }
       catch(err){if(err.code!=='ECONNREFUSED') throw err;}
-      await delay(150);
+      await delay(150,undefined,{signal});
     }
     throw Error('Сетевой клиент не запустился.');
   } catch(err){child.kill();throw err;}

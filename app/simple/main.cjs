@@ -1,4 +1,4 @@
-const { app,BrowserWindow,ipcMain,safeStorage,shell,Tray,Menu }=require('electron');
+const { app,BrowserWindow,ipcMain,safeStorage,Tray,Menu }=require('electron');
 const path=require('node:path');
 const fs=require('node:fs');
 const crypto=require('node:crypto');
@@ -13,13 +13,20 @@ fs.mkdirSync(root,{recursive:true});
 app.setPath('userData',root);
 app.setPath('sessionData',path.join(root,'manager'));
 app.disableHardwareAcceleration();
-const {lookupRegion,measureRoute}=require('./region.cjs');
+const {createStore,profileHome,cleanPrivate,markPrivate,safeDirectory}=require('./store.cjs');
+const store=createStore(root);
+const {lookupRegion,measureRoute,CHECK_LIMIT_MS,timeoutMessage}=require('./region.cjs');
 const shutdown=new AbortController();
-const routeChecks=new Map();
-const profileChecks=new Map();
+const probes=new Map();
+let editorProbe;
+const background=new Set();
+function childSignal(...signals){return AbortSignal.any([shutdown.signal,...signals]);}
+function notify(text){if(!closing && win && !win.isDestroyed())win.webContents.send('notice',text);}
+function track(job){background.add(job);const done=()=>background.delete(job);job.then(done,done);return job;}
+
 let recentCheck;
 const records=new Map(),sessions=new Map();
-const file=path.join(root,'profiles.json');
+
 let win,gate,tray,closing=false;
 const languageFile=path.join(root,'interface-language.txt');
 let language='ru';
@@ -28,79 +35,120 @@ function loadLanguage() {
   catch (error) { if (error.code !== 'ENOENT') console.warn('Could not read interface language'); }
 }
 const diagnostics=new Map();
-function persist(){
-  const tmp=file+'.tmp';
-  fs.writeFileSync(tmp,JSON.stringify([...records.values()],(key,value)=>['checkToken','regionFailed'].includes(key)?undefined:value),'utf8');
-  fs.renameSync(tmp,file);
+function persist(kind){
+  try{store.save(records,kind);}
+  catch{throw Error('Не удалось записать настройки профилей. Проверьте свободное место и права на папку data.');}
 }
 const removing=new Set();
+function cancelTasks(id){
+  const jobs=[probes.get(id),diagnostics.get(id),editorProbe?.id===id?editorProbe:null].filter(Boolean);
+  for(const j of jobs)j.controller?.abort();
+  return Promise.allSettled(jobs.map(j=>j.done));
+}
 async function removeProfile(id){
-  const profile=records.get(id);
-  if(!profile) return;
-  if(typeof id!=='string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) throw Error('Некорректный идентификатор профиля.');
-  if(sessions.has(id) || removing.has(id)) throw Error('Для удаления остановите профиль.');
-  // A durable marker lets the next launch finish an interrupted removal.
-  const pending={id,name:profile.name,type:profile.type,pendingRemoval:true};
+  const p=records.get(id);
+  if(!p)return;
+  if(sessions.has(id)||removing.has(id))throw Error('Для удаления остановите профиль.');
+  profileHome(root,id);
+  const pending={schema:1,id,pendingRemoval:true,deletion:'permanent'};
   records.set(id,pending);
-  try{persist();}catch(err){records.set(id,profile);throw err;}
-  removing.add(id);update();
+  try{persist();}catch(err){records.set(id,p);throw err;}
+  removing.add(id);recentCheck=undefined;update();
   try{
-    const folder=path.join(root,'profiles',id);
-    if(fs.existsSync(folder)) await shell.trashItem(folder);
-    records.delete(id);diagnostics.delete(id);
+    await cancelTasks(id);
+    diagnostics.delete(id);
+    await store.erase(id);
+    records.delete(id);
     try{persist();}catch(err){records.set(id,pending);throw err;}
   }catch{
-    throw Error('Не удалось завершить удаление. Закройте окно профиля и повторите попытку.');
+    throw Error('Удаление не завершено. Менеджер повторит его при следующем входе.');
   }finally{removing.delete(id);update();}
 }
-function connection(profile){
-  return outbound(safeStorage.decryptString(Buffer.from(profile.secret,'base64')));
+function connection(p){
+  let link;
+  try{link=safeStorage.decryptString(Buffer.from(p.secret,'base64'));}
+  catch{throw Error('Не удалось расшифровать подключение. Проверьте учётную запись Windows.');}
+  return outbound(link);
 }
-async function checkRoute(options,port,force=false){
+function parseNew(link,consent){
+  const options=outbound(link);
+  if(options.tls?.insecure && consent!==true)throw Error('Подтвердите отключение проверки сертификата.');
+  return options;
+}
+async function checkRoute(options,port,force,signal,session){
+  const deadline=session?.deadline??(performance.now()+CHECK_LIMIT_MS);
   const key=crypto.createHash('sha256').update(JSON.stringify(options)).digest('hex');
+  signal.throwIfAborted();
   if(!force && recentCheck?.result.timezone && recentCheck.key===key && Date.now()-recentCheck.result.checkedAt<60000)return recentCheck.result;
-  const jobKey=key+'|'+(port||0);
-  if(routeChecks.has(jobKey))return routeChecks.get(jobKey);
-  const job=(async()=>{
-    let relay;
-    try{
-      if(!port)relay=await startNetwork(path.join(base,'network','sing-box.exe'),options,null,shutdown.signal);
-      const result=await lookupRegion(port || relay.port,shutdown.signal);
-      recentCheck={key,result};
-      return result;
-    }finally{relay?.child.kill();}
-  })();
-  routeChecks.set(jobKey,job);
-  try{return await job;}finally{routeChecks.delete(jobKey);}
-}
-async function refreshRegion(id,force=false){
-  const p=records.get(id);
-  if(!p || p.pendingRemoval || closing)return;
-  if(profileChecks.get(id)===p && !force)return;
-  const token={};
-  p.checkToken=token;
-  profileChecks.set(id,p);update();
+  let relay;
   try{
-    const fresh=await checkRoute(connection(p),sessions.get(id)?.port,force);
-    const cached=p.region;
-    const sameExit = cached?.ip === fresh.ip && cached.country === fresh.country;
-    const region = sameExit ? {
-      ...fresh,
-      region: fresh.region || cached.region,
-      timezone: fresh.timezone || cached.timezone
-    } : fresh;
-    if(records.get(id)===p && p.checkToken===token){
-      const previous=p.region;delete p.regionFailed;
-      p.region=region;
-      try{persist();}catch(err){p.region=previous;throw err;}
+    if(!port)relay=await startNetwork(path.join(base,'network','sing-box.exe'),options,null,signal);
+    const result=await lookupRegion(port||relay.port,signal,{launch:!!session,deadline});
+    signal.throwIfAborted();
+    if(result.timezone)recentCheck={key,result};
+    return result;
+  }finally{relay?.child.kill();}
+}
+function refreshRegion(id,force=false,session){
+  const p=records.get(id);
+  if(!p||p.pendingRemoval||closing)return;
+  const previous=probes.get(id);
+  if(previous && !force)return previous.done;
+  previous?.controller.abort();
+  const controller=new AbortController();
+  const signal=childSignal(controller.signal,...(session?[session.controller.signal]:[]));
+  const job={controller};
+  probes.set(id,job);update();
+  job.done=track((async()=>{
+    try{
+      await Promise.resolve();
+      const fresh=await checkRoute(connection(p),sessions.get(id)?.port,force,signal,session);
+      signal.throwIfAborted();
+      if(records.get(id)!==p)return;
+      if(fresh.connected){p.regionFailed=true;return fresh;}
+      const cached=p.region;
+      const sameExit=cached?.ip===fresh.ip && cached.country===fresh.country;
+      // Only a live time zone can be used automatically at launch.
+      const region={...fresh,region:fresh.region||(sameExit?cached.region:''),
+        timezoneCheckedAt:fresh.timezone?fresh.checkedAt:undefined};
+      p.region=region;delete p.regionFailed;
+      try{persist();}
+      catch{
+        await new Promise(resolve=>setTimeout(resolve,200));
+        signal.throwIfAborted();
+        if(records.get(id)!==p)return;
+        try{persist();}catch{notify('Подключение проверено. Регион не удалось сохранить на диске.');}
+      }
+      return region;
+    }catch(err){
+      if(!signal.aborted && records.get(id)===p){
+        p.regionFailed=true;
+        if(session)throw err;
+        if(err.message?.startsWith('Не удалось расшифровать')||force&&err.message===timeoutMessage)notify(err.message);
+      }
+    }finally{
+      if(probes.get(id)===job){probes.delete(id);}
+      update();
     }
-    return region;
-  }catch{
-    if(records.get(id)===p && p.checkToken===token)p.regionFailed=true;
-  }finally{
-    if(p.checkToken===token && profileChecks.get(id)===p){profileChecks.delete(id);delete p.checkToken;}
-    update();
-  }
+  })());
+  return job.done;
+}
+function chooseZone(s,id,hasCountry){
+  return new Promise(resolve=>{
+    const token=crypto.randomUUID();
+    const finish=value=>{
+      clearTimeout(timer);
+      s.controller.signal.removeEventListener('abort',cancel);
+      delete s.choice;
+      if(win && !win.isDestroyed())win.webContents.send('zone-close',token);
+      resolve(value);
+    };
+    const cancel=()=>finish(null);
+    const timer=setTimeout(cancel,120000);
+    s.choice={finish,token};
+    s.controller.signal.addEventListener('abort',cancel,{once:true});
+    win.webContents.send('zone-request',{token,id,hasCountry,name:records.get(id).name});
+  });
 }
 async function measure(id,kind){
   const profile=records.get(id),session=sessions.get(id);
@@ -108,23 +156,28 @@ async function measure(id,kind){
   if(session && session.status!=='Работает') throw Error('Дождитесь окончания запуска или остановки.');
   const state=diagnostics.get(id) || {};
   if(state.busy) throw Error('Проверка уже запущена.');
-  state.busy=kind;diagnostics.set(id,state);update();
+  state.busy=kind;state.controller=new AbortController();
+  const signal=childSignal(state.controller.signal);
+  let complete;
+  state.done=new Promise(resolve=>{complete=resolve;});
+  diagnostics.set(id,state);update();
   let relay;
   try{
-    if(!session) relay=await startNetwork(path.join(base,'network','sing-box.exe'),connection(profile),'speed.cloudflare.com:443',shutdown.signal);
-    state[kind]=await measureRoute(session?.port || relay.port,kind,shutdown.signal);
-  }catch{ state[kind]='Ошибка';throw Error('Измерение не завершилось. Проверьте доступ к speed.cloudflare.com через профиль.'); }
-  finally{relay?.child.kill();delete state.busy;update();}
+    if(!session) relay=await startNetwork(path.join(base,'network','sing-box.exe'),connection(profile),'speed.cloudflare.com:443',signal);
+    state[kind]=await measureRoute(session?.port || relay.port,kind,signal);
+  }catch{ if(signal.aborted)return;state[kind]='Ошибка';throw Error('Измерение не завершилось. Проверьте доступ к speed.cloudflare.com через профиль.'); }
+  finally{relay?.child.kill();delete state.busy;delete state.done;delete state.controller;complete();update();}
 }
-function view(){return [...records.values()].map(({id,name,seed,type,hardwareVersion,mode='standard',pendingRemoval,region,regionFailed})=>({id,name,seed,type,mode,hardwareVersion,region,regionFailed,timezone:sessions.get(id)?.timezone,diagnostics:diagnostics.get(id),checking:profileChecks.has(id),status:pendingRemoval?(removing.has(id)?'Удаляется':'Ожидает удаления'):(sessions.get(id)?.status || 'Остановлен')}));}
+function view(){return [...records.values()].map(({id,name,seed,type,hardwareVersion,mode='standard',pendingRemoval,region,regionFailed})=>({id,name:name||translate(language,'Удаление профиля'),seed,type,mode,hardwareVersion,region,regionFailed,timezone:sessions.get(id)?.timezone,manual:sessions.get(id)?.manual,diagnostics:diagnostics.has(id)?{ping:diagnostics.get(id).ping,speed:diagnostics.get(id).speed,busy:diagnostics.get(id).busy}:undefined,checking:probes.has(id),status:pendingRemoval?(removing.has(id)?'Удаляется':'Ожидает удаления'):(sessions.get(id)?.status || 'Остановлен')}));}
 function update(){if(!gate?.status().locked && win && !win.isDestroyed()) win.webContents.send('state',view());}
 function prepareDirectory(profile,session){
-  const home=path.join(root,'profiles',profile.id);
+  const home=profileHome(root,profile.id);
   fs.mkdirSync(home,{recursive:true});
   const isPrivate=profile.mode==='incognito';
   const dir=isPrivate ? fs.mkdtempSync(path.join(home,'private-')) : home;
-  if(isPrivate) session.privateDir=dir;
+  if(isPrivate){session.privateDir=dir;markPrivate(dir,process.pid);}
   const prefDir=path.join(dir,'Default');
+  safeDirectory(prefDir);
   fs.mkdirSync(prefDir,{recursive:true});
   const prefFile=path.join(prefDir,'Preferences');
   const prefs=fs.existsSync(prefFile)?JSON.parse(fs.readFileSync(prefFile,'utf8')):{};
@@ -143,6 +196,8 @@ function stop(id){
   const s=sessions.get(id);
   if(!s || s.cancelled) return s?.done;
   s.cancelled=true;
+  if(!s.browser)s.controller.abort();
+  void cancelTasks(id);
   s.status='Останавливается';
   if(s.browser && s.browser.exitCode===null){
     // A private inherited pipe lets Chromium flush its session and cookie stores.
@@ -155,7 +210,8 @@ function stop(id){
 async function launch(id){
   const p=records.get(id);
   if (!p || p.pendingRemoval || sessions.has(id) || closing) throw Error('Профиль недоступен.');
-  const s={status:'Подключение…'};
+  const s={status:'Подключение…',controller:new AbortController()};
+  const signal=s.controller.signal;
   let resolveDone;
   s.done=new Promise(resolve=>{resolveDone=resolve;});
   sessions.set(id,s);update();
@@ -163,28 +219,47 @@ async function launch(id){
     if(s.finished) return s.done;
     s.finished=true;
     clearTimeout(s.timer);
-    s.network?.kill();
+    s.controller.abort();
+    await cancelTasks(id);
+    if(s.network && s.network.exitCode===null && s.network.signalCode===null){
+      await new Promise(resolve=>{
+        const timer=setTimeout(resolve,2000);
+        s.network.once('exit',()=>{clearTimeout(timer);resolve();});
+        s.network.kill();
+      });
+    }
     try{
       if(s.privateDir){
-        const home=path.resolve(root,'profiles',id);
+        const home=profileHome(root,id);
         if(path.dirname(path.resolve(s.privateDir))!==home || !/^private-[a-z0-9]{6}$/i.test(path.basename(s.privateDir))) throw Error('Недопустимый путь временного сеанса.');
         await fs.promises.rm(s.privateDir,{recursive:true,force:true,maxRetries:8,retryDelay:200});
       }
     }catch{
+      try{if(safeDirectory(s.privateDir))markPrivate(s.privateDir,process.pid);}catch{}
       if(win && !win.isDestroyed()) win.webContents.send('notice','Не удалось удалить временную папку приватного сеанса. Следующий запуск создаст новую папку.');
     }finally{
       sessions.delete(id);update();resolveDone();
     }
   }
   try {
+    s.deadline=performance.now()+CHECK_LIMIT_MS;
+    await cancelTasks(id);
+    signal.throwIfAborted();
     const options=connection(p);
-    const {port,child}=await startNetwork(path.join(base,'network','sing-box.exe'),options,null);
+    const {port,child}=await startNetwork(path.join(base,'network','sing-box.exe'),options,null,signal);
     s.network=child;s.port=port;
     if(closing || s.cancelled) throw Error('Запуск отменён.');
-    const region=await refreshRegion(id,true);
-    if(!region) throw Error('Не удалось проверить выходной IP через профиль. Проверьте подключение и повторите попытку.');
-    if(!region.timezone) throw Error('Не удалось определить часовой пояс выходного IP. Повторите запуск профиля.');
-    s.timezone=region.timezone;
+    child.once('exit',()=>{
+      if(!s.finished&&!s.cancelled){notify('Сетевой клиент завершил работу. Профиль остановлен.');void stop(id);}
+    });
+    const region=await refreshRegion(id,true,s);
+    signal.throwIfAborted();
+    if(!region)throw Error('Запуск отменён.');
+    if(!region?.timezone){
+      s.timezone=await chooseZone(s,id,!!region?.country);
+      if(!s.timezone){await finish();return;}
+      s.manual=true;
+    }else s.timezone=region.timezone;
     if(closing || s.cancelled || child.exitCode!==null || child.signalCode!==null) throw Error('Запуск отменён.');
     const dir=prepareDirectory(p,s);
     const args=['--remote-debugging-pipe','--timezone='+s.timezone,...browserArgs(dir,port,p.seed,p.mode,p.hardwareVersion)];
@@ -192,11 +267,14 @@ async function launch(id){
     s.browser.stdio[3].on('error',()=>{});
     s.browser.stdio[4].on('error',()=>{}).resume();
     s.browser.once('exit',finish);
-    child.once('exit',()=>{if(!s.finished) stop(id);});
     await new Promise((ok,fail)=>s.browser.once('spawn',ok).once('error',fail));
+    if(s.privateDir && s.browser.pid && !s.finished){
+      try{markPrivate(s.privateDir,s.browser.pid);}
+      catch{notify('Не удалось записать данные для очистки инкогнито.');await stop(id);return;}
+    }
     if(child.exitCode!==null || child.signalCode!==null) stop(id);
     if(!s.cancelled && !s.finished){s.status='Работает';update();}
-  }catch(err){await finish();throw err;}
+  }catch(err){await finish();if(!s.cancelled)throw err;}
 }
 if(!app.requestSingleInstanceLock()){app.quit();}else{
 function showManager(){if(!win || win.isDestroyed())return;if(win.isMinimized())win.restore();win.show();win.focus();}
@@ -204,12 +282,7 @@ app.on('second-instance',showManager);
 app.whenReady().then(async()=>{
   loadLanguage();
   try{
-    for(const p of fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):[]){
-      // A cached region from the old fixed-IP route may describe a different exit.
-      if(p.endpoint)delete p.region;
-      delete p.endpoint;
-      records.set(p.id,p);
-    }
+    for(const p of store.load())records.set(p.id,p);
   }catch{require('electron').dialog.showErrorBox('Ambulance simple',translate(language,'Не удалось прочитать profiles.json.'));return app.quit();}
   try{gate=require('./pin.cjs').createPinGate(root);}
   catch{require('electron').dialog.showErrorBox('Ambulance simple',translate(language,'Не удалось прочитать настройки PIN-кода.'));return app.quit();}
@@ -217,33 +290,67 @@ app.whenReady().then(async()=>{
   async function startTasks(){
     if(started || gate.status().locked)return;
     started=true;
-    for(const p of [...records.values()]){
+    const queue=[...records.values()].sort((a,b)=>Number(!!b.pendingRemoval)-Number(!!a.pendingRemoval));
+    for(const p of queue){
       if(closing || shutdown.signal.aborted)break;
-      if(p.pendingRemoval)await removeProfile(p.id).catch(()=>{});
-      else if(!p.region)await refreshRegion(p.id);
+      if(p.pendingRemoval){
+        if(p.deletion==='permanent')await track(removeProfile(p.id)).catch(err=>notify(err.message));
+        continue;
+      }
+      if(records.get(p.id)!==p)continue;
+      if(!sessions.has(p.id)){
+        try{await cleanPrivate(profileHome(root,p.id));}
+        catch{notify('Не удалось очистить временные данные инкогнито.');}
+      }
+      if(!p.region&&!sessions.has(p.id))await refreshRegion(p.id);
     }
   }
-  function profileCommand(channel,handler){
+  function register(channel,handler){
     ipcMain.handle(channel,(event,...args)=>{
+      if(!win||win.isDestroyed()||event.sender!==win.webContents||!event.senderFrame||
+         event.senderFrame!==win.webContents.mainFrame)throw Error('Invalid sender');
+      return handler(event,...args);
+    });
+  }
+  function profileCommand(channel,handler){
+    register(channel,(event,...args)=>{
       gate.requireUnlocked();
       return handler(event,...args);
     });
   }
-  ipcMain.handle('pin-status',()=>gate.status());
-  ipcMain.handle('pin-unlock',(_e,pin)=>{const state=gate.unlock(pin);void startTasks();return state;});
-  ipcMain.handle('pin-configure',(_e,options)=>gate.configure(options));
-  profileCommand('remove',(_e,id)=>removeProfile(id));
+  register('pin-status',()=>gate.status());
+  register('pin-unlock',(_e,pin)=>{const state=gate.unlock(pin);void startTasks();return state;});
+  register('pin-configure',(_e,options)=>gate.configure(options));
+  profileCommand('remove',(_e,id)=>track(removeProfile(id)));
   profileCommand('list',view);
-  profileCommand('measure',(_e,id,kind)=>measure(id,kind));
-  profileCommand('refresh-region',(_e,id)=>refreshRegion(id,true));
-  profileCommand('check-route',async(_e,{id,link,force})=>{
-    try{
-      const p=records.get(id);
-      const options=link?outbound(link):outbound(safeStorage.decryptString(Buffer.from(p.secret,'base64')));
-      return await checkRoute(options,undefined,force===true);
-    }catch{throw Error('Проверить регион не удалось. Проверьте подключение.');}
+  profileCommand('measure',(_e,id,kind)=>track(measure(id,kind)));
+  profileCommand('refresh-region',(_e,id)=>{
+    if(sessions.has(id)&&sessions.get(id).status!=='Работает')return;
+    return refreshRegion(id,true);
   });
-  profileCommand('save',(_e,{id,name,seed,link,mode})=>{
+  profileCommand('zone-answer',(_e,{token,zone})=>{
+    for(const s of sessions.values()){
+      if(!s.choice||s.choice.token!==token)continue;
+      if(zone===null){s.choice.finish(null);return;}
+      if(zone==='system')zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if(typeof zone!=='string'||!zone||zone.length>100)throw Error('Invalid time zone');
+      s.choice.finish(new Intl.DateTimeFormat('en',{timeZone:zone}).resolvedOptions().timeZone);
+      return;
+    }
+  });
+  profileCommand('cancel-probe',()=>editorProbe?.controller.abort());
+  profileCommand('check-route',(_e,{id,link,force,consent})=>{
+    editorProbe?.controller.abort();
+    const p=records.get(id);
+    const options=link?parseNew(link,consent):connection(p);
+    const job={id,controller:new AbortController()};editorProbe=job;
+    const signal=childSignal(job.controller.signal);
+    job.done=track(checkRoute(options,undefined,force===true,signal)
+      .catch(err=>{if(err.message===timeoutMessage)throw err;throw Error('Проверить регион не удалось. Проверьте подключение.');})
+      .finally(()=>{if(editorProbe===job)editorProbe=null;}));
+    return job.done;
+  });
+  profileCommand('save',(_e,{id,name,seed,link,mode,consent})=>{
     const prev=records.get(id);
     if(id && !prev || prev?.pendingRemoval || sessions.has(id)) throw Error('Для изменений остановите профиль.');
     mode ??= prev?.mode || 'standard';
@@ -252,14 +359,15 @@ app.whenReady().then(async()=>{
     if(!name || name.length>80 || !Number.isInteger(seed) || seed<1 || seed>2147483646)throw Error('Проверьте название и номер отпечатка.');
     let secret=prev?.secret,type=prev?.type;
     if(link || !secret){
-      type=outbound(link).type;
+      type=parseNew(link,consent).type;
       if(!safeStorage.isEncryptionAvailable())throw Error('Хранилище ключей Windows недоступно.');
       secret=safeStorage.encryptString(link).toString('base64');
     }
     const next={id:prev?.id || crypto.randomUUID(),name,seed,secret,type,mode,hardwareVersion:prev?.seed===seed?prev.hardwareVersion:1};
     if(prev && !link)next.region=prev.region;
+    if(prev)void cancelTasks(prev.id);
     records.set(next.id,next);
-    try{persist();}catch(err){if(prev)records.set(prev.id,prev);else records.delete(next.id);throw err;}
+    try{persist('edit');}catch(err){if(prev)records.set(prev.id,prev);else records.delete(next.id);throw err;}
     if(link)diagnostics.delete(next.id);
     update();if(!next.region)void refreshRegion(next.id);return next.id;
   });
@@ -279,10 +387,12 @@ app.whenReady().then(async()=>{
     ]));
   }
   updateTray();
-  ipcMain.handle('set-language', async (event, next) => {
+  register('set-language', async (event, next) => {
     if (event.senderFrame !== win.webContents.mainFrame || !['ru','en'].includes(next)) throw Error('Invalid language');
     fs.writeFileSync(languageFile+'.tmp',next,'utf8');
     fs.renameSync(languageFile+'.tmp',languageFile);
+    editorProbe?.controller.abort();
+    for(const s of sessions.values())s.choice?.finish(null);
     language=next;
     updateTray();
     await win.loadFile(path.join(__dirname,'index.html'),{query:{lang:language}});
@@ -294,11 +404,11 @@ app.whenReady().then(async()=>{
 app.on('will-quit',()=>shutdown.abort());
 app.on('before-quit',event=>{
   shutdown.abort();
-  if(!sessions.size){closing=true;return;}
+  if(!sessions.size&&!background.size){closing=true;return;}
   event.preventDefault();
   if(closing) return;
   closing=true;
-  Promise.all([...sessions.keys()].map(stop)).then(()=>app.quit());
+  Promise.allSettled([...background,...[...sessions.keys()].map(stop)]).then(()=>{closing=false;app.quit();});
 });
 app.on('window-all-closed',()=>app.quit());
 }
