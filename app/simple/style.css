@@ -42,8 +42,7 @@ button:disabled { opacity: .46; cursor: default; transform: none; }
 .launch { background: #203e64; border-color: #476c96; color: var(--ice); }
 .launch:hover { background: #2d517a; }
 .remove { background: transparent; border-color: transparent; color: #e6b6ad; }
-.remove:hover, .danger { color: #ffd6d2; background: #593432; border-color: #85514d; }
-.danger:hover { background: #724340; }
+.remove:hover { color: #ffd6d2; background: #593432; border-color: #85514d; }
 dialog { width: min(430px, calc(100vw - 32px)); max-height: calc(100vh - 28px); padding: 24px; border-radius: 16px; border: 1px solid #48607a; color: var(--text); background: #1a2f49; box-shadow: 0 14px 64px #0007; }
 dialog::backdrop { background: #080e12bf; }
 dialog h2 { margin-bottom: 18px; font-size: 22px; }
@@ -58,7 +57,6 @@ footer { justify-content: flex-end; margin-top: 19px; }
 #hardware { display:block; margin-top:5px; font-size:12px; color:var(--muted); }
 #mode-help { font-size: 12px; line-height: 1.4; color: var(--muted); }
 .private-mode { color: var(--ice); }
-#delete-detail { color: #c8d4d5; overflow-wrap: anywhere; }
 [role=alert] { color: #ffaaa0; margin-top: 10px; }
 [role=alert]:empty { display: none; }
 @media (max-width: 680px) {

@@ -108,23 +108,19 @@ function edit(p){
   hint();el('formerror').textContent='';modal.showModal();el('name').focus();
 }
 function hint(){el('link').placeholder=editing?t('Оставьте пустым, чтобы сохранить'):({'SOCKS5':'socks5://host:port','VLESS':'vless://… (TCP, WS, gRPC, XHTTP)', 'NaïveProxy':'naive+https://user:password@host:443','Hysteria 2':'hy2://…'})[protocols.value];}
-function button(label,fn,disabled){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=async()=>{el('error').textContent='';b.disabled=true;try{await fn();}catch(e){el('error').textContent=message(e);}finally{b.disabled=disabled;}};return b;}
+function button(label,fn,disabled){const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.onclick=async event=>{el('error').textContent='';b.disabled=true;try{await fn(event);}catch(e){el('error').textContent=message(e);}finally{b.disabled=disabled;}};return b;}
 function message(e){return t(String(e.message).replace(/^Error invoking remote method '[^']+': (?:Error: )?/,''));}
-let deletionTarget;
-function confirmRemoval(profile){
-  deletionTarget=profile;
-  el('delete-detail').textContent=t('Профиль «')+profile.name+t('» и его данные будут удалены без корзины, включая настройки в резервных копиях менеджера. Отменить это действие нельзя.');
-  el('deletion').showModal();
-  el('keep').focus();
+// A double click can land on the next profile after the first card disappears.
+let lastRemoveClick;
+function removeOnce(id,event){
+  if(event.detail>0){
+    const previous=lastRemoveClick;
+    lastRemoveClick={x:event.screenX,y:event.screenY,time:event.timeStamp};
+    if(previous && event.timeStamp-previous.time<500 &&
+       Math.hypot(event.screenX-previous.x,event.screenY-previous.y)<=6)return;
+  }
+  return profiles.remove(id);
 }
-el('keep').onclick=()=>el('deletion').close();
-el('deletion').addEventListener('close',()=>{deletionTarget=null;});
-el('confirm-delete').onclick=async()=>{
-  if(!deletionTarget)return;
-  const id=deletionTarget.id;
-  el('deletion').close();
-  try{await profiles.remove(id);}catch(err){el('error').textContent=message(err);}
-};
 const pulseStarts=new Map();
 const pulseDuration=1650;
 function launchProfile(id,row){
@@ -169,7 +165,7 @@ function render(items){
     const start=button(idle || pending?t('Запустить'):t('Остановить'),()=>idle?launchProfile(p.id,row):profiles.stop(p.id),pending || p.status==='Останавливается');
     start.className='launch';
     const retry=p.status==='Ожидает удаления'&&!p.type;
-    const remove=button(retry?t('Повторить удаление'):t('Удалить'),()=>retry?profiles.remove(p.id):confirmRemoval(p),!idle && p.status!=='Ожидает удаления');
+    const remove=button(retry?t('Повторить удаление'):t('Удалить'),event=>removeOnce(p.id,event),!idle && p.status!=='Ожидает удаления');
     remove.className='remove';
     const editButton=button(t('Изменить'),()=>edit(p),!idle);
     editButton.className='edit-profile';
